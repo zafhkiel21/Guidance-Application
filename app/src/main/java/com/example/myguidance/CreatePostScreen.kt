@@ -27,13 +27,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.ReportProblem
-import androidx.compose.material.icons.outlined.SyncAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,8 +38,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,15 +45,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -76,16 +67,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 
-data class PersonInvolved(
-    val name: String = "",
-    val year : String = "",
-    val course: String = "",
-    val section: String = "",
-    val role: String = "",
-    val idList: String = ""
-
-)
-
+/**
+ * Staff-only screen for notices and seminars.
+ * Students never reach this screen. They use CounselingReportScreen instead.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreatePostScreen(
@@ -95,80 +80,27 @@ fun CreatePostScreen(
     onBackClick: () -> Unit = {},
     onPostSuccess: () -> Unit = {}
 ) {
-    var isPeopleSectionExpanded by remember { mutableStateOf(true) }
-    var isIncidentDetailsExpanded by remember { mutableStateOf(true) }
-    val peopleList = remember { mutableStateListOf<PersonInvolved>() }
     val profile by profileViewModel.userProfile.collectAsState()
     val userRole by authViewModel.userRole.collectAsState()
+    val isUploading by postViewModel.isUploading.collectAsState()
+    val context = LocalContext.current
 
-    if (userRole == UserRole.UNKNOWN) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center
-        ) { CircularProgressIndicator() }
-        return
-    }
-
-    val userIdNumber by authViewModel.userIdNumber.collectAsState()
-    val isStudent = userRole.isStudent
-    var isReport by remember(userRole) { mutableStateOf(isStudent) }
-    var textIdNumber by remember { mutableStateOf("") }
-    var wantsCounselorTalk by remember { mutableStateOf<Boolean?>(null) }
-    var textRole by remember { mutableStateOf("") }
-    var textName by remember { mutableStateOf("") }
-    var textLocation by remember { mutableStateOf("") }
-    var selectedIncident by remember { mutableStateOf("") }
-
-    var selectedCategory by remember { mutableStateOf("Announcement") }
-    var isIncidentDropdownExpanded by remember { mutableStateOf(false) }
+    val categoryOptions = listOf("Notice", "Seminar")
+    var selectedCategory by remember { mutableStateOf("Notice") }
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
 
+    var titleText by remember { mutableStateOf("") }
+    var textLocation by remember { mutableStateOf("") }
     var textContent by remember { mutableStateOf("") }
     var selectedMediaUri by remember { mutableStateOf<Uri?>(null) }
     var errorMessage by remember { mutableStateOf("") }
 
-    val isUploading by postViewModel.isUploading.collectAsState()
-    val context = LocalContext.current
-
-    // Media Picker
-    val mediaPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        selectedMediaUri = uri
-    }
-
-    var selectedCourse by remember { mutableStateOf("") }
-    var isCourseDropdownExpanded by remember { mutableStateOf(false) }
-    var selectedYear by remember { mutableStateOf("") }
-    var isYearDropdownExpanded by remember { mutableStateOf(false) }
-    var selectedSection by remember { mutableStateOf("") }
-    var isSectionDropdownExpanded by remember { mutableStateOf(false) }
-
-
-    val incidentOption = listOf(
-        "Counseling",
-        "Physical fighting",
-        "Improper Uniform",
-        "Other"
-    )
-
-    val categoryOption = listOf(
-        "Notice",
-        "Seminar"
-    )
-
-
-    var titleText by remember { mutableStateOf("") }
     var selectedDateInMillis by remember { mutableStateOf<Long?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
-
     var startHour by remember { mutableIntStateOf(9) }
     var startMinute by remember { mutableIntStateOf(0) }
     var endHour by remember { mutableIntStateOf(10) }
     var endMinute by remember { mutableIntStateOf(0) }
-
     var showStartTimePicker by remember { mutableStateOf(false) }
     var showEndTimePicker by remember { mutableStateOf(false) }
 
@@ -176,70 +108,18 @@ fun CreatePostScreen(
     val formattedStartTime = formatTime(startHour, startMinute)
     val formattedEndTime = formatTime(endHour, endMinute)
 
-    val users by postViewModel.usersList.collectAsState()
-    LaunchedEffect(Unit) { postViewModel.fetchUsers() }
+    val isSeminar = selectedCategory == "Seminar"
 
-    var personQuery by remember { mutableStateOf("") }
-    var isManualEntry by remember { mutableStateOf(false) }
-
-    val matches = remember(users, personQuery, peopleList.size) {
-        val q = personQuery.trim()
-        if (q.length < 2) emptyList()
-        else users.filter { u ->
-            u.idNumber != userIdNumber &&                       // not yourself
-                    peopleList.none { it.idList == u.idNumber } &&      // not already added
-                    (u.name.contains(q, ignoreCase = true) || u.idNumber.contains(q, ignoreCase = true))
-        }.take(5)
-    }
-
-    LaunchedEffect(isReport) {
-        // report fields
-        textIdNumber = ""
-        wantsCounselorTalk = null
-        textRole = ""
-        textName = ""
-        textLocation = ""
-        selectedIncident = ""
-        selectedCourse = ""
-        selectedYear = ""
-        selectedSection = ""
-        peopleList.clear()
-        personQuery = ""
-        isManualEntry = false
-
-        // post fields
-        selectedCategory = "Announcement"
-        titleText = ""
-
-        // shared fields
-        textContent = ""
-        selectedMediaUri = null
-        errorMessage = ""
-        selectedDateInMillis = null
-        startHour = 9
-        startMinute = 0
-        endHour = 10
-        endMinute = 0
-
-        // close dropdowns and pickers
-        isIncidentDropdownExpanded = false
-        categoryDropdownExpanded = false
-        isCourseDropdownExpanded = false
-        isYearDropdownExpanded = false
-        isSectionDropdownExpanded = false
-        showDatePicker = false
-        showStartTimePicker = false
-        showEndTimePicker = false
-    }
-
-
+    val mediaPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? -> selectedMediaUri = uri }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = if (isReport) "Submit Report" else "Create Post",
+                        text = "Create Post",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -256,64 +136,34 @@ fun CreatePostScreen(
                     Button(
                         onClick = {
                             errorMessage = ""
-
-                            val requiresDateAndTime = selectedCategory.equals("Seminar", ignoreCase = true)
+                            val startTotal = startHour * 60 + startMinute
+                            val endTotal = endHour * 60 + endMinute
 
                             when {
                                 titleText.isBlank() -> errorMessage = "Please enter a title."
-
-                                requiresDateAndTime && selectedDateInMillis == null -> {
+                                isSeminar && selectedDateInMillis == null ->
                                     errorMessage = "Please select a date."
-                                }
-
-
-
-                                else -> {
-                                    val timeRange = "$formattedStartTime - $formattedEndTime"
-
-                                    if (isReport) {
-                                        val postCategory = "Incident Report"
-                                        postViewModel.createReport(
-                                            time = formattedStartTime,
-                                            location = textLocation,
-                                            userIdNumber = userIdNumber,
-                                            selectedDateInMillis = selectedDateInMillis ?: System.currentTimeMillis(),
-                                            estimatedHour = startHour,
-                                            estimatedMinute = startMinute,
-                                            title = titleText,
-                                            date = formattedDate,
-                                            peopleList = peopleList,
-                                            authorName = profile.name,
-                                            category = postCategory,
-                                            incident = selectedIncident,
-                                            context = context,
-                                            textContent = textContent,
-                                            selectedMediaUri = selectedMediaUri,
-                                            onSuccess = onPostSuccess,
-                                            onError = { errorMessage = it }
-                                        )
-                                    } else {
-
-                                        postViewModel.createPost(
-                                            location = textLocation,
-                                            selectedDateInMillis = selectedDateInMillis ?: System.currentTimeMillis(),
-                                            startHour = startHour,
-                                            startMinute = startMinute,
-                                            endHour = endHour,
-                                            endMinute = endMinute,
-                                            title = titleText,
-                                            date = formattedDate,
-                                            time = timeRange,
-                                            authorName = profile.name,
-                                            category = selectedCategory,
-                                            context = context,
-                                            textContent = textContent,
-                                            selectedMediaUri = selectedMediaUri,
-                                            onSuccess = onPostSuccess,
-                                            onError = { errorMessage = it }
-                                        )
-                                    }
-                                }
+                                isSeminar && endTotal <= startTotal ->
+                                    errorMessage = "End time must be after the start time."
+                                else -> postViewModel.createPost(
+                                    location = textLocation,
+                                    selectedDateInMillis = selectedDateInMillis
+                                        ?: System.currentTimeMillis(),
+                                    startHour = startHour,
+                                    startMinute = startMinute,
+                                    endHour = endHour,
+                                    endMinute = endMinute,
+                                    title = titleText,
+                                    date = formattedDate,
+                                    time = "$formattedStartTime - $formattedEndTime",
+                                    authorName = profile.name,
+                                    category = selectedCategory,
+                                    context = context,
+                                    textContent = textContent,
+                                    selectedMediaUri = selectedMediaUri,
+                                    onSuccess = onPostSuccess,
+                                    onError = { errorMessage = it }
+                                )
                             }
                         },
                         enabled = !isUploading && (textContent.isNotBlank() || selectedMediaUri != null),
@@ -326,7 +176,7 @@ fun CreatePostScreen(
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Text(if (isReport) "Submit" else "Post")
+                            Text("Post")
                         }
                     }
                 },
@@ -342,10 +192,8 @@ fun CreatePostScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            // Author header
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -360,9 +208,7 @@ fun CreatePostScreen(
                         modifier = Modifier.size(28.dp)
                     )
                 }
-
                 Spacer(modifier = Modifier.width(12.dp))
-
                 Column {
                     Text(
                         text = profile.name,
@@ -370,405 +216,122 @@ fun CreatePostScreen(
                         fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable(enabled = !isStudent) {
-                                isReport = !isReport
-                            }
-                            .padding(vertical = 4.dp)
-                    ) {
-                        FilterChip(
-                            selected = isReport,
-                            onClick = {
-                                if (!isStudent) {
-                                    isReport = !isReport
-                                }
-
-                            },
-                            enabled = !isStudent,
-                            label = {
-                                Text(
-                                    text = if (isReport) "Report" else "General Post",
-                                    fontSize = 12.sp
-                                )
-                            },
-                            leadingIcon = {
-                                if (isReport) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ReportProblem,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.error,
-                                selectedLabelColor = MaterialTheme.colorScheme.onError,
-                                selectedLeadingIconColor = MaterialTheme.colorScheme.onError,
-                                disabledSelectedContainerColor = MaterialTheme.colorScheme.error,
-                                disabledLabelColor = MaterialTheme.colorScheme.onError,
-                                disabledLeadingIconColor = MaterialTheme.colorScheme.onError
-                            )
-                        )
-
-                        if (!isStudent) {
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Icon(
-                                imageVector = Icons.Outlined.SyncAlt,
-                                contentDescription = "Switch type",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-
-                            Spacer(modifier = Modifier.width(4.dp))
-
-                            Text(
-                                text = if (isReport) "Switch to Post" else "Switch to Report",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
+                    if (userRole != UserRole.UNKNOWN) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        RoleTag(role = userRole.name)
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Post Category Dropdown (For General Posts)
-            if (!isReport) {
-                ExposedDropdownMenuBox(
+            // Category
+            ExposedDropdownMenuBox(
+                expanded = categoryDropdownExpanded,
+                onExpandedChange = { categoryDropdownExpanded = !categoryDropdownExpanded },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = selectedCategory,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Category") },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryDropdownExpanded)
+                    },
+                    modifier = Modifier
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                ExposedDropdownMenu(
                     expanded = categoryDropdownExpanded,
-                    onExpandedChange = { categoryDropdownExpanded = !categoryDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
+                    onDismissRequest = { categoryDropdownExpanded = false }
                 ) {
-                    OutlinedTextField(
-                        value = selectedCategory,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Category") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryDropdownExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = categoryDropdownExpanded,
-                        onDismissRequest = { categoryDropdownExpanded = false }
-                    ) {
-                        categoryOption.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option) },
-                                onClick = {
-                                    selectedCategory = option
-                                    categoryDropdownExpanded = false
-                                }
-                            )
-                        }
+                    categoryOptions.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = {
+                                selectedCategory = option
+                                categoryDropdownExpanded = false
+                            }
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Incident Dropdown (For Reports)
-            if (isReport) {
-                ExposedDropdownMenuBox(
-                    expanded = isIncidentDropdownExpanded,
-                    onExpandedChange = { isIncidentDropdownExpanded = !isIncidentDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedIncident,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Counseling or Incident Type") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isIncidentDropdownExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
+            Spacer(modifier = Modifier.height(12.dp))
 
-                    ExposedDropdownMenu(
-                        expanded = isIncidentDropdownExpanded,
-                        onDismissRequest = { isIncidentDropdownExpanded = false }
-                    ) {
-                        incidentOption.forEach { selectionOption ->
-                            DropdownMenuItem(
-                                text = { Text(selectionOption) },
-                                onClick = {
-                                    selectedIncident = selectionOption
-                                    isIncidentDropdownExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                if(selectedCategory == "other"){
-                    OutlinedTextField(
-                        value = selectedIncident,
-                        onValueChange = {selectedIncident = it},
-                        placeholder = { Text("Incident type") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-            // Title Field
             OutlinedTextField(
                 value = titleText,
-                onValueChange = {titleText = it},
+                onValueChange = { titleText = it },
                 placeholder = { Text("Title") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 singleLine = true
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-            if (selectedCategory == "Seminar" || isReport) {
+            // Seminar-only details
+            if (isSeminar) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Seminar Details",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                PickerField(
+                    value = formattedDate,
+                    label = "Date",
+                    icon = Icons.Default.CalendarToday,
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { isIncidentDetailsExpanded = !isIncidentDetailsExpanded }
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Incident Details",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                    PickerField(
+                        value = formattedStartTime,
+                        label = "Start Time",
+                        icon = Icons.Default.AccessTime,
+                        onClick = { showStartTimePicker = true },
+                        modifier = Modifier.weight(1f)
                     )
-
-                    Icon(
-                        imageVector = if (isIncidentDetailsExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Toggle Section",
-                        tint = MaterialTheme.colorScheme.primary
+                    PickerField(
+                        value = formattedEndTime,
+                        label = "End Time",
+                        icon = Icons.Default.AccessTime,
+                        onClick = { showEndTimePicker = true },
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
 
-                if (isIncidentDetailsExpanded) {
-
-                    // Date Selector Input
-                    OutlinedTextField(
-                        value = formattedDate,
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = false,
-                        placeholder = { Text("Tap to choose date") },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Default.CalendarToday,
-                                contentDescription = "Select Date"
-                            )
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            disabledBorderColor = MaterialTheme.colorScheme.outline,
-                            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            disabledTextColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showDatePicker = true },
-                        shape = RoundedCornerShape(12.dp),
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-
-                    if(selectedCategory == "Seminar") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = formattedStartTime,
-                                onValueChange = {},
-                                readOnly = true,
-                                enabled = false,
-                                label = { Text("Start Time") },
-                                trailingIcon = {
-                                    Icon(
-                                        Icons.Default.AccessTime,
-                                        contentDescription = "Start Time"
-                                    )
-                                },
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    disabledBorderColor = MaterialTheme.colorScheme.outline,
-                                    disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    disabledTextColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { showStartTimePicker = true },
-                                shape = RoundedCornerShape(12.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
-                    if(isReport) {
-                        OutlinedTextField(
-                            value = formattedStartTime,
-                            onValueChange = {},
-                            readOnly = true,
-                            enabled = false,
-                            label = { Text("Estimated Time") },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Default.AccessTime,
-                                    contentDescription = "Estimated Time"
-                                )
-                            },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledTextColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showStartTimePicker = true },
-                            shape = RoundedCornerShape(12.dp),
-                        )
-                    }
-
-
-
-
-                    if(isReport || selectedCategory == "Seminar") {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = textLocation,
-                            onValueChange = { textLocation = it },
-                            placeholder = { Text("Location") },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
-                }
-
-                if(isReport) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { isPeopleSectionExpanded = !isPeopleSectionExpanded }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "People Involved",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-
-                        Icon(
-                            imageVector = if (isPeopleSectionExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Toggle Section",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-
-                    if (isPeopleSectionExpanded) {
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = personQuery,
-                            onValueChange = { personQuery = it },
-                            placeholder = { Text("Search name or ID number") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                        )
-
-                        if (personQuery.trim().length >= 2) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            if (matches.isEmpty()) {
-                                Text(
-                                    "No account found.",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                matches.forEach { user ->
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                peopleList.add(
-                                                    PersonInvolved(
-                                                        name = user.name,
-                                                        year = user.year,
-                                                        course = user.course,
-                                                        section = user.section,
-                                                        role = user.role,
-                                                        idList = user.idNumber
-                                                    )
-                                                )
-                                                personQuery = ""
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 8.dp)
-                                    ) {
-                                        UserAvatar(userId = user.uid.orEmpty(), size = 36.dp)
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(user.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                            Text(
-                                                "${user.idNumber} • ${user.course}",
-                                                fontSize = 12.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        RoleTag(user.role)
-                                    }
-                                }
-                            }
-                        }
-
-                        TextButton(onClick = { isManualEntry = !isManualEntry }) {
-                            Text(if (isManualEntry) "Hide manual entry" else "Person has no account? Add manually")
-                        }
-
-                        if (isManualEntry) {
-                            // ← your existing Person name / role / ID / Course / Section / Year fields
-                            //   and the Add button go here, unchanged
-                        }
-
-                        // the chips list stays OUTSIDE if, so added people always show
-                        if (peopleList.isNotEmpty()) { /* your existing FlowRow */ }
-                    }
-                }
+                OutlinedTextField(
+                    value = textLocation,
+                    onValueChange = { textLocation = it },
+                    placeholder = { Text("Location") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true
+                )
             }
-            Spacer(modifier = Modifier.height(16.dp))
 
+            Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = textContent,
                 onValueChange = { textContent = it },
                 placeholder = {
                     Text(
-                        text = if (isReport) "Describe the issue or incident..." else "What's on your mind?",
+                        text = "What's on your mind?",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 },
@@ -776,12 +339,11 @@ fun CreatePostScreen(
                     .fillMaxWidth()
                     .heightIn(min = 120.dp, max = 200.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors
-                    (unfocusedBorderColor = Color.Transparent,
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = Color.Transparent,
                     focusedBorderColor = Color.Transparent
                 )
             )
-
 
             selectedMediaUri?.let { uri ->
                 Spacer(modifier = Modifier.height(16.dp))
@@ -831,12 +393,11 @@ fun CreatePostScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isReport) "Add to your incident report" else "Add to your post",
+                        text = "Add to your post",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
                     IconButton(onClick = { mediaPickerLauncher.launch("image/*") }) {
                         Icon(
                             imageVector = Icons.Outlined.Image,
@@ -846,8 +407,6 @@ fun CreatePostScreen(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             if (errorMessage.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -859,6 +418,7 @@ fun CreatePostScreen(
             }
         }
     }
+
     AppDateTimePickerContainer(
         showDatePicker = showDatePicker,
         onDismissDatePicker = { showDatePicker = false },
@@ -874,15 +434,31 @@ fun CreatePostScreen(
         endMinute = endMinute,
         onEndTimeSelected = { h, m -> endHour = h; endMinute = m }
     )
-
 }
-private fun PersonInvolved.chipLabel(): String {
-    val details = listOf(course, year, section, role)
-        .filter { it.isNotBlank() }
-        .joinToString(" • ")
-    return buildString {
-        append(name)
-        if (details.isNotEmpty()) append(" • $details")
-        if (idList.isNotBlank()) append(" ($idList)")
-    }
+
+/** Read-only field that opens a date or time picker when tapped. Shared with CounselingReportScreen. */
+@Composable
+fun PickerField(
+    value: String,
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = {},
+        readOnly = true,
+        enabled = false,
+        label = { Text(label) },
+        trailingIcon = { Icon(icon, contentDescription = label) },
+        colors = OutlinedTextFieldDefaults.colors(
+            disabledBorderColor = MaterialTheme.colorScheme.outline,
+            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+            disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        modifier = modifier.clickable { onClick() },
+        shape = RoundedCornerShape(12.dp)
+    )
 }

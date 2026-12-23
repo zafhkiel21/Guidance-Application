@@ -51,7 +51,7 @@ object EmailService {
                     Log.d("EmailJS", "Email sent successfully!")
                     true
                 } else {
-                    Log.e("EmailJS", "Failed to send: ${response.code} - ${response.body?.string()}")
+                    Log.e("EmailJS", "Failed to send: ${response.code} - ${response.body.string()}")
                     false
                 }
             }

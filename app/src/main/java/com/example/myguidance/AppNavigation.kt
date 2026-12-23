@@ -28,6 +28,8 @@ sealed class Screen(val route: String) {
     object SignUp : Screen("signup")
     object Home : Screen("home")
     object CreatePost : Screen("create_post")
+    object  CreateReport : Screen("create_report")
+    object RequestCounseling : Screen("request_counseling")
     object Profile : Screen("profile")
 
     object Notifications : Screen("notifications")
@@ -123,12 +125,46 @@ fun AppNavigation(
                 onCreatePostClick = { navController.navigate(Screen.CreatePost.route) },
                 onProfileClick = { navController.navigate(Screen.Profile.route) },
                 onSettingClick = { navigateTo(Screen.Setting.route) },
-                onNotificationsClick = { navController.navigate(Screen.Notifications.route) }
+                onNotificationsClick = { navController.navigate(Screen.Notifications.route) },
+                onRequestCounselingClick = { navController.navigate(Screen.RequestCounseling.route) },
+                onCreateReportClick = {navController.navigate(Screen.CreateReport.route)}
             )
         }
 
         composable(Screen.CreatePost.route) {
             CreatePostScreen(
+
+                postViewModel = postViewModel,
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onPostSuccess = {
+                    navController.popBackStack()
+                },
+
+                authViewModel = authViewModel,
+            )
+        }
+
+        composable(Screen.RequestCounseling.route) {
+            RequestCounselingScreen(
+
+                postViewModel = postViewModel,
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onPostSuccess = {
+                    navController.popBackStack()
+                },
+
+                authViewModel = authViewModel,
+
+            )
+        }
+
+
+        composable(Screen.CreateReport.route) {
+            IncidentReportScreen(
 
                 postViewModel = postViewModel,
                 onBackClick = {

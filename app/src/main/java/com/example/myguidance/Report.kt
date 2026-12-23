@@ -830,7 +830,7 @@ fun ReportCardItem(
 
                 val personList = report.peopleInvolved.map { map ->
                     PersonInvolved(
-
+                        uid = map["uid"] ?:"",
                         name = map["name"] ?: "",
                         course = map["course"] ?: "",
                         year = map["year"] ?: "",

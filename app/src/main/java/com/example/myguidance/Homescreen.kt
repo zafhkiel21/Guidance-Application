@@ -24,10 +24,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Settings
@@ -82,6 +85,8 @@ fun HomeScreen(
     onProfileClick: () -> Unit,
     onSettingClick: () -> Unit,
     onNotificationsClick: () -> Unit = {},
+    onCreateReportClick: () -> Unit,
+    onRequestCounselingClick: () -> Unit,
 ) {
     val postsList by postViewModel.postsList.collectAsState()
     val isViewModelRefreshing by postViewModel.isRefreshing.collectAsState()
@@ -113,6 +118,8 @@ fun HomeScreen(
         onSettingClick = onSettingClick,
         userRole = userRole,
         onReportClick = onReportClick,
+        onCreateReportClick = onCreateReportClick,
+        onRequestCounselingClick = onRequestCounselingClick,
     )
 }
 
@@ -129,6 +136,8 @@ fun HomeScreenContent(
     onSettingClick: () -> Unit,
     onNotificationsClick: () -> Unit = {},
     onReportClick: () -> Unit,
+    onRequestCounselingClick: () -> Unit,
+    onCreateReportClick: ()-> Unit,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     var isFabExpanded by remember { mutableStateOf(false) }
@@ -150,19 +159,34 @@ fun HomeScreenContent(
 
         Scaffold(
             floatingActionButton = {
-                if (userRole.canCreatePost) {
+                if (userRole.isCounselorOrAdmin || userRole.isStudent) {
                     ExpandableFloatingActionButton(
-                        items = listOf(
-                            FabSubItem(
-                                label = if(userRole.isNotStudent){
-                                    "Write Notice or report"
-                                }else{
-                                    "Write a report"
-                                },
-                                icon = Icons.Default.Edit,
-                                onClick = onCreatePostClick,
-                            )
-                        ),
+                        items = buildList {
+                            if (userRole.isCounselorOrAdmin) {
+                                add(FabSubItem(
+                                    label = "Post A Notice",
+                                    icon = Icons.Default.Edit,
+                                    onClick = onCreatePostClick
+                                ))
+                                add(FabSubItem(
+                                    label = "Create Report",
+                                    icon = Icons.Default.Report,
+                                    onClick = onCreateReportClick
+                                ))
+
+                                add(FabSubItem(
+                                    label = "Request Counseling",
+                                    icon = Icons.Default.Forum,
+                                    onRequestCounselingClick
+                                ))
+                            } else {
+                                add(FabSubItem(
+                                    label = "Request Counseling",
+                                    icon = Icons.Default.Forum,
+                                    onClick = onRequestCounselingClick
+                                ))
+                            }
+                        },
                         isExpanded = isFabExpanded,
                         onExpandedChange = { isFabExpanded = it },
                         modifier = Modifier.padding(bottom = 16.dp)

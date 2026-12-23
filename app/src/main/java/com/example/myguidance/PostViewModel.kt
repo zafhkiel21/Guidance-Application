@@ -54,7 +54,10 @@ data class Report(
     val textContent: String = "",
     val mediaUrl: String? = null,
     val status: String = "PENDING",
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val requestType: String = "Individual",
+    val memberIds: List<String> = emptyList(),
+    val responses: Map<String, String> = emptyMap(),
 )
 
 class PostViewModel : ViewModel() {
@@ -244,6 +247,61 @@ class PostViewModel : ViewModel() {
         }
     }
 
+
+    fun createCounselingRequest(
+        requestType: String,
+        topic: String,
+        title: String,
+        description: String,
+        date: String,
+        time: String,
+        selectedDateInMillis: Long,
+        hour: Int, minute: Int,
+        userIdNumber: String,
+        authorName: String,
+        requester: PersonInvolved,
+        invitees: List<PersonInvolved>,
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val user = currentUserOrError(onError) ?: return
+        val resolvedName = user.resolveName(authorName)
+        val estimated = calculateTimestamp(selectedDateInMillis, hour, minute)
+        val members = listOf(requester.copy(uid = user.uid)) + invitees
+
+        submitDocument(
+            collection = "reports", context = context, mediaUri = null,
+            failureMessage = "Failed to send request.",
+            onSuccess = onSuccess, onError = onError
+        ) { reportId, _ ->
+            mapOf(
+                "location" to "",
+                "userIdNumber" to userIdNumber,
+                "title" to title,
+                "date" to date,
+                "time" to time,
+                "estimatedTimeInMillis" to estimated,
+                "reportId" to reportId,
+                "authorId" to user.uid,
+                "authorName" to resolvedName,
+                "category" to "Counseling Request",
+                "incident" to topic,
+                "requestType" to requestType,
+                "peopleInvolved" to members.map { it.toFirestoreMap() },
+                "memberIds" to members.map { it.uid },
+                "responses" to members.associate {
+                    it.uid to if (it.uid == user.uid) "Accepted" else "Invited"
+                },
+                "textContent" to description,
+                "mediaUrl" to null,
+                "status" to "TBS",
+                "timestamp" to System.currentTimeMillis()
+            )
+        }
+    }
+
+
     fun createPost(
         location: String,
         date: String,
@@ -359,7 +417,8 @@ class PostViewModel : ViewModel() {
         "idList" to idList,
         "section" to section,
         "year" to year,
-        "course" to course
+        "course" to course,
+        "uid" to uid
     )
 
     private fun calculateTimestamp(dateInMillis: Long, hour: Int, minute: Int): Long =
@@ -440,5 +499,9 @@ class PostViewModel : ViewModel() {
         ).toString()
 
 
+
+
 }
+
+
 
