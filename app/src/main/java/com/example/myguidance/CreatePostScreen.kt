@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,17 +25,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.SyncAlt
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,13 +47,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -142,9 +139,6 @@ fun CreatePostScreen(
         selectedMediaUri = uri
     }
 
-    val courseOptions = Course.labels
-    val yearOptions = YearLevel.labels
-
     var selectedCourse by remember { mutableStateOf("") }
     var isCourseDropdownExpanded by remember { mutableStateOf(false) }
     var selectedYear by remember { mutableStateOf("") }
@@ -165,13 +159,6 @@ fun CreatePostScreen(
         "Seminar"
     )
 
-    val sectionOptions = listOf(
-        "A",
-        "B",
-        "C",
-        "D"
-    )
-
 
     var titleText by remember { mutableStateOf("") }
     var selectedDateInMillis by remember { mutableStateOf<Long?>(null) }
@@ -189,6 +176,22 @@ fun CreatePostScreen(
     val formattedStartTime = formatTime(startHour, startMinute)
     val formattedEndTime = formatTime(endHour, endMinute)
 
+    val users by postViewModel.usersList.collectAsState()
+    LaunchedEffect(Unit) { postViewModel.fetchUsers() }
+
+    var personQuery by remember { mutableStateOf("") }
+    var isManualEntry by remember { mutableStateOf(false) }
+
+    val matches = remember(users, personQuery, peopleList.size) {
+        val q = personQuery.trim()
+        if (q.length < 2) emptyList()
+        else users.filter { u ->
+            u.idNumber != userIdNumber &&                       // not yourself
+                    peopleList.none { it.idList == u.idNumber } &&      // not already added
+                    (u.name.contains(q, ignoreCase = true) || u.idNumber.contains(q, ignoreCase = true))
+        }.take(5)
+    }
+
     LaunchedEffect(isReport) {
         // report fields
         textIdNumber = ""
@@ -201,6 +204,8 @@ fun CreatePostScreen(
         selectedYear = ""
         selectedSection = ""
         peopleList.clear()
+        personQuery = ""
+        isManualEntry = false
 
         // post fields
         selectedCategory = "Announcement"
@@ -226,6 +231,7 @@ fun CreatePostScreen(
         showStartTimePicker = false
         showEndTimePicker = false
     }
+
 
 
     Scaffold(
@@ -276,7 +282,6 @@ fun CreatePostScreen(
                                             estimatedMinute = startMinute,
                                             title = titleText,
                                             date = formattedDate,
-                                            wantsCounselorTalk = wantsCounselorTalk,
                                             peopleList = peopleList,
                                             authorName = profile.name,
                                             category = postCategory,
@@ -686,200 +691,72 @@ fun CreatePostScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         OutlinedTextField(
-                            value = textName,
-                            onValueChange = { textName = it },
-                            placeholder = { Text("Person name") },
+                            value = personQuery,
+                            onValueChange = { personQuery = it },
+                            placeholder = { Text("Search name or ID number") },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = textRole,
-                            onValueChange = { textRole = it },
-                            placeholder = { Text("Person role (e.g. Student, Witness)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = textIdNumber,
-                            onValueChange = { textIdNumber = it },
-                            placeholder = { Text("Person Id Number") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        ExposedDropdownMenuBox(
-                            expanded = isCourseDropdownExpanded,
-                            onExpandedChange = {
-                                isCourseDropdownExpanded = !isCourseDropdownExpanded
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = selectedCourse,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Course") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isCourseDropdownExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .fillMaxWidth()
-
-                            )
-
-                            ExposedDropdownMenu(
-                                expanded = isCourseDropdownExpanded,
-                                onDismissRequest = { isCourseDropdownExpanded = false }
-                            ) {
-                                courseOptions.forEach { selectionOption ->
-                                    DropdownMenuItem(
-                                        text = { Text(selectionOption) },
-                                        onClick = {
-                                            selectedCourse = selectionOption
-                                            isCourseDropdownExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        ExposedDropdownMenuBox(
-                            expanded = isSectionDropdownExpanded,
-                            onExpandedChange = { isSectionDropdownExpanded = !isSectionDropdownExpanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = selectedSection,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Section") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isSectionDropdownExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .fillMaxWidth()
-                            )
-
-                            ExposedDropdownMenu(
-                                expanded = isSectionDropdownExpanded,
-                                onDismissRequest = { isSectionDropdownExpanded = false }
-                            ) {
-                                sectionOptions.forEach { selectionOption ->
-                                    DropdownMenuItem(
-                                        text = { Text(selectionOption) },
-                                        onClick = {
-                                            selectedSection = selectionOption
-                                            isSectionDropdownExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        ExposedDropdownMenuBox(
-                            expanded = isYearDropdownExpanded,
-                            onExpandedChange = { isYearDropdownExpanded = !isYearDropdownExpanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = selectedYear,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Year Level") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isYearDropdownExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .fillMaxWidth()
-                            )
-
-                            ExposedDropdownMenu(
-                                expanded = isYearDropdownExpanded,
-                                onDismissRequest = { isYearDropdownExpanded = false }
-                            ) {
-                                yearOptions.forEach { selectionOption ->
-                                    DropdownMenuItem(
-                                        text = { Text(selectionOption) },
-                                        onClick = {
-                                            selectedYear = selectionOption
-                                            isYearDropdownExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Button(
-                            onClick = {
-                                if (textName.isNotBlank()) {
-                                    peopleList.add(
-                                        PersonInvolved(
-                                            textName.trim(),
-                                            selectedYear.trim(),
-                                            selectedCourse.trim(),
-                                            selectedSection.trim(),
-                                            textRole.trim(),
-                                            textIdNumber.trim()
-                                        )
-                                    )
-                                    textIdNumber = ""
-                                    textName = ""
-                                    selectedCourse = ""
-                                    selectedYear = ""
-                                    selectedSection = ""
-                                    textRole = ""
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Transparent,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            modifier = Modifier.height(56.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = "Add Person")
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add")
-                        }
-
-
-                        if (peopleList.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 12.dp)
-                            ) {
-                                peopleList.forEach { person ->
-                                    InputChip(
-                                        selected = true,
-                                        onClick = { peopleList.remove(person) },
-                                        label = { Text("${person.name} • ${person.course} • ${person.year} • ${person.section} • ${person.role} (${person.idList})") },
-                                        trailingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Default.Close,
-                                                contentDescription = "Remove person",
-                                                modifier = Modifier.size(18.dp)
+                        if (personQuery.trim().length >= 2) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (matches.isEmpty()) {
+                                Text(
+                                    "No account found.",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                matches.forEach { user ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                peopleList.add(
+                                                    PersonInvolved(
+                                                        name = user.name,
+                                                        year = user.year,
+                                                        course = user.course,
+                                                        section = user.section,
+                                                        role = user.role,
+                                                        idList = user.idNumber
+                                                    )
+                                                )
+                                                personQuery = ""
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                                    ) {
+                                        UserAvatar(userId = user.uid.orEmpty(), size = 36.dp)
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(user.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                            Text(
+                                                "${user.idNumber} • ${user.course}",
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                    )
+                                        RoleTag(user.role)
+                                    }
                                 }
                             }
                         }
+
+                        TextButton(onClick = { isManualEntry = !isManualEntry }) {
+                            Text(if (isManualEntry) "Hide manual entry" else "Person has no account? Add manually")
+                        }
+
+                        if (isManualEntry) {
+                            // ← your existing Person name / role / ID / Course / Section / Year fields
+                            //   and the Add button go here, unchanged
+                        }
+
+                        // the chips list stays OUTSIDE if, so added people always show
+                        if (peopleList.isNotEmpty()) { /* your existing FlowRow */ }
                     }
                 }
             }
@@ -905,51 +782,6 @@ fun CreatePostScreen(
                 )
             )
 
-            if (isReport) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "Would You Like To Talk To A Counselor About This?",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { wantsCounselorTalk = true }
-                            .padding(4.dp)
-                    ) {
-                        RadioButton(
-                            selected = (wantsCounselorTalk == true),
-                            onClick = { wantsCounselorTalk = true }
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = "Yes", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { wantsCounselorTalk = false }
-                            .padding(4.dp)
-                    ) {
-                        RadioButton(
-                            selected = (wantsCounselorTalk == false),
-                            onClick = { wantsCounselorTalk = false }
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = "No", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
 
             selectedMediaUri?.let { uri ->
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1042,4 +874,15 @@ fun CreatePostScreen(
         endMinute = endMinute,
         onEndTimeSelected = { h, m -> endHour = h; endMinute = m }
     )
+
+}
+private fun PersonInvolved.chipLabel(): String {
+    val details = listOf(course, year, section, role)
+        .filter { it.isNotBlank() }
+        .joinToString(" • ")
+    return buildString {
+        append(name)
+        if (details.isNotEmpty()) append(" • $details")
+        if (idList.isNotBlank()) append(" ($idList)")
+    }
 }

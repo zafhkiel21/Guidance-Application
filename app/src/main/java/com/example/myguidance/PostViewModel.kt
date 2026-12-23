@@ -31,9 +31,6 @@ data class Post(
     val name: String = "",
     val textContent: String = "",
     val mediaUrl: String? = null,
-    val likesCount: Int = 0,
-    val commentsCount: Int = 0,
-    val likedBy: List<String> = emptyList(),
     val timestamp: Long = System.currentTimeMillis(),
     val expiresAt: Long = System.currentTimeMillis() + POST_LIFETIME_MS
 )
@@ -53,7 +50,6 @@ data class Report(
     val authorName: String = "",
     val category: String = "",
     val incident: String = "",
-    val counselorRequest: String = "",
     val peopleInvolved: List<Map<String, String>> = emptyList(),
     val textContent: String = "",
     val mediaUrl: String? = null,
@@ -173,7 +169,9 @@ class PostViewModel : ViewModel() {
         val age: String = "",
         val phoneNumber: String = "",
         val role: String = "",
-        val status: String = ""
+        val status: String = "",
+        val year: String = "",
+        val section: String = ""
     )
 
     private val _usersList = MutableStateFlow<List<AppUser>>(emptyList())
@@ -192,27 +190,6 @@ class PostViewModel : ViewModel() {
     }
 
 
-    fun toggleLike(postId: String) {
-        val userId = auth.currentUser?.uid ?: return
-        val postRef = db.collection("posts").document(postId)
-
-        db.runTransaction { transaction ->
-            val snapshot = transaction.get(postRef)
-
-            @Suppress("UNCHECKED_CAST")
-            val likedBy = snapshot.get("likedBy") as? List<String> ?: emptyList()
-            val likes = snapshot.getLong("likesCount") ?: 0L
-            val alreadyLiked = userId in likedBy
-
-            transaction.update(
-                postRef,
-                mapOf(
-                    "likedBy" to if (alreadyLiked) likedBy - userId else likedBy + userId,
-                    "likesCount" to if (alreadyLiked) (likes - 1).coerceAtLeast(0) else likes + 1
-                )
-            )
-        }
-    }
 
 
     fun createReport(
@@ -224,7 +201,6 @@ class PostViewModel : ViewModel() {
         date: String,
         time: String,
         title: String,
-        wantsCounselorTalk: Boolean?,
         peopleList: List<PersonInvolved>,
         authorName: String,
         category: String,
@@ -259,7 +235,6 @@ class PostViewModel : ViewModel() {
                 "authorName" to resolvedName,
                 "category" to category,
                 "incident" to incident,
-                "counselorRequest" to counselorRequestText(wantsCounselorTalk),
                 "peopleInvolved" to peopleList.map { it.toFirestoreMap() },
                 "textContent" to textContent,
                 "mediaUrl" to mediaUrl,
@@ -377,12 +352,6 @@ class PostViewModel : ViewModel() {
     private fun FirebaseUser.resolveName(provided: String): String =
         provided.ifBlank { displayName ?: email?.substringBefore("@") ?: "Anonymous" }
 
-    private fun counselorRequestText(wantsCounselorTalk: Boolean?): String =
-        when (wantsCounselorTalk) {
-            true -> "Yes, please reach out to schedule a private chat."
-            false -> "No, I just wanted to report this incident for awareness."
-            null -> "Not specified"
-        }
 
     private fun PersonInvolved.toFirestoreMap(): Map<String, String> = mapOf(
         "name" to name,

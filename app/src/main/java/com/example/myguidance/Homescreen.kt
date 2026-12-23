@@ -24,13 +24,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
@@ -65,6 +63,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -84,8 +83,6 @@ fun HomeScreen(
     onSettingClick: () -> Unit,
     onNotificationsClick: () -> Unit = {},
 ) {
-    val userName by authViewModel.userName.collectAsState()
-    val userEmail by authViewModel.userEmail.collectAsState()
     val postsList by postViewModel.postsList.collectAsState()
     val isViewModelRefreshing by postViewModel.isRefreshing.collectAsState()
     val currentUserId = FirebaseAuth.getInstance().currentUser?.uid ?: ""
@@ -107,12 +104,9 @@ fun HomeScreen(
             }
         },
 
-        userName = userName,
-        userEmail = userEmail,
         postsList = postsList,
         currentUserId = currentUserId,
         onScheduleClick = onScheduleClick,
-        onLikeClick = { postId -> postViewModel.toggleLike(postId) },
         onCreatePostClick = onCreatePostClick,
         onProfileClick = onProfileClick,
         onNotificationsClick = onNotificationsClick,
@@ -127,11 +121,8 @@ fun HomeScreenContent(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     userRole: UserRole,
-    userName: String,
-    userEmail: String,
     postsList: List<Post> = emptyList(),
     currentUserId: String = "",
-    onLikeClick: (String) -> Unit = {},
     onScheduleClick: () -> Unit,
     onCreatePostClick: () -> Unit,
     onProfileClick: () -> Unit,
@@ -388,11 +379,8 @@ fun HomeScreenContent(
                                         }
                                     } else {
                                         items(items = notice, key = { it.postId }) { post ->
-                                            val isLiked = post.likedBy.contains(currentUserId)
                                             PostItemView(
                                                 post = post,
-                                                isLiked = isLiked,
-                                                onLikeClick = { onLikeClick(post.postId) }
 
                                             )
                                             Spacer(modifier = Modifier.height(10.dp))
@@ -420,46 +408,14 @@ fun HomeScreenContent(
                                         items(
                                             items = searchedPosts,
                                             key = { it.postId }) { post ->
-                                            val isLiked = post.likedBy.contains(currentUserId)
                                             PostItemView(
                                                 post = post,
-                                                isLiked = isLiked,
-                                                onLikeClick = { onLikeClick(post.postId) },
                                             )
                                             Spacer(modifier = Modifier.height(10.dp))
                                         }
                                     }
                                 }
 
-                                2 -> { // Favorites Tab
-                                    val favorites = searchedPosts.filter {
-                                        it.likedBy.contains(currentUserId)
-                                    }
-                                    if (favorites.isEmpty()) {
-                                        item {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(top = 40.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    "No favorites yet.",
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        items(items = favorites, key = { it.postId }) { post ->
-                                            PostItemView(
-                                                post = post,
-                                                isLiked = true,
-                                                onLikeClick = { onLikeClick(post.postId) }
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                    }
-                                }
                             }
                         }
                     }
@@ -481,8 +437,6 @@ fun HomeScreenContent(
 @Composable
 fun PostItemView(
     post: Post,
-    isLiked: Boolean,
-    onLikeClick: () -> Unit,
 ) {
 
 
@@ -503,16 +457,18 @@ fun PostItemView(
 
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = post.name.ifBlank { "Anonymous" },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    )
-                    Text(
-                        text = "Posted on: ${formatTimestamp(post.timestamp)}",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = post.name.ifBlank { "Anonymous" },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        UserRoleTag(userId = post.authorId)
+                    }
                 }
                 IconButton(onClick = { }) {
                     Icon(Icons.Default.MoreHoriz, contentDescription = "More")
@@ -548,25 +504,6 @@ fun PostItemView(
                 }
             }
 
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onLikeClick, modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = "Like",
-                        tint = if (isLiked) Color.Red else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "${post.likesCount} likes",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp
-                )
-
-                Spacer(modifier = Modifier.width(16.dp))
-            }
         }
     }
 }

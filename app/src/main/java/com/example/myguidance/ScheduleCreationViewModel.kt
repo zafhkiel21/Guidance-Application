@@ -11,27 +11,29 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 
 data class Schedules(
-    val reportId: String = "",
-    val status: String = "",
-    val category: String = "",
-    val targetUserId: String = "",
     val scheduleId: String = "",
-    val title: String = "",
-    val userId: String = "",
+    val reportId: String = "",
+    val targetUserId: String = "",
     val authorId: String = "",
     val authorName: String = "",
-    val name: String = "",
+    val status: String = "",
+    val category: String = "",
+    val title: String = "",
     val date: String = "",
     val time: String = "",
     val location: String = "",
     val purpose: String = "",
     val selectablePeopleList: List<Map<String, String>> = emptyList(),
-    val selectablePeople: List<Map<String, String>> = emptyList(),
     val timestamp: Long = System.currentTimeMillis(),
     val startTimeMillis: Long = 0L,
-    val endTimeInMillis: Long = 0L,
-    val expiresAt: Long = 0L       // Expire timestamp used by fetch queries
+    val endTimeInMillis: Long = 0L
 )
+
+fun Schedules.isFor(idNumber: String): Boolean =
+    idNumber.isNotBlank() && selectablePeopleList.any { person ->
+        person["idNumber"]?.trim().equals(idNumber.trim(), ignoreCase = true)
+    }
+
 
 class ScheduleCreation : ViewModel() {
     private val db = FirebaseFirestore.getInstance("guidance")
@@ -40,12 +42,6 @@ class ScheduleCreation : ViewModel() {
     private val _isUploading = MutableStateFlow(false)
     val isUploading: StateFlow<Boolean> = _isUploading.asStateFlow()
 
-    private val _schedulesList = MutableStateFlow<List<Schedules>>(emptyList())
-    val schedulesList: StateFlow<List<Schedules>> = _schedulesList.asStateFlow()
-
-    init {
-        fetchSchedules()
-    }
 
     fun createSchedule(
         status: String,
@@ -87,7 +83,7 @@ class ScheduleCreation : ViewModel() {
             reportId = reportId,
             targetUserId = targetUserId,
             title = title,
-            userId = currentUser.uid,
+            authorId = currentUser.uid,
             authorName = resolvedName,
             date = date,
             time = time,
@@ -96,7 +92,6 @@ class ScheduleCreation : ViewModel() {
             selectedPeople = selectablePeopleList,
             startTimeMillis = startTimeMillis,
             endTimeInMillis = endTimeInMillis,
-            expiresAt = endTimeInMillis, // Expires after end time passes
             onSuccess = {
                 _isUploading.value = false
                 onSuccess()
@@ -108,7 +103,7 @@ class ScheduleCreation : ViewModel() {
         )
     }
 
-    fun emailInvitedStudents(
+    fun emailScheduledStudents(
         people: List<Map<String, String>>,
         title: String,
         date: String,
@@ -138,7 +133,7 @@ class ScheduleCreation : ViewModel() {
                     val message = """
                         Hi $name,
 
-                        You have been invited to a guidance session by $fromName.
+                        A guidance session has been scheduled for you by $fromName.
 
                         Session: ${title.ifBlank { "Guidance Session" }}
                         Date: $date
@@ -146,7 +141,7 @@ class ScheduleCreation : ViewModel() {
                         Location: $location
                         Purpose: $purpose
 
-                        Please open the app to accept or decline.
+                        Please open the app to view your schedule.
                     """.trimIndent()
 
                     viewModelScope.launch {
@@ -160,19 +155,6 @@ class ScheduleCreation : ViewModel() {
         }
     }
 
-    fun fetchSchedules() {
-        val currentTime = System.currentTimeMillis()
-        db.collection("schedules")
-            .whereGreaterThan("expiresAt", currentTime)
-            .orderBy("expiresAt", com.google.firebase.firestore.Query.Direction.ASCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) return@addSnapshotListener
-                val schedules = snapshot.documents.mapNotNull { doc ->
-                    doc.toObject(Schedules::class.java)
-                }
-                _schedulesList.value = schedules
-            }
-    }
 
     private fun saveScheduleToFirestore(
         status: String,
@@ -180,7 +162,7 @@ class ScheduleCreation : ViewModel() {
         reportId: String,
         targetUserId: String,
         title: String,
-        userId: String,
+        authorId: String,
         authorName: String,
         date: String,
         time: String,
@@ -189,32 +171,28 @@ class ScheduleCreation : ViewModel() {
         selectedPeople: List<Map<String, String>> = emptyList(),
         startTimeMillis: Long,
         endTimeInMillis: Long,
-        expiresAt: Long,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         val newScheduleRef = db.collection("schedules").document()
-        val currentTime = System.currentTimeMillis()
 
         val scheduleMap = mapOf(
+            "scheduleId" to newScheduleRef.id,
+            "reportId" to reportId,
+            "targetUserId" to targetUserId,
+            "authorId" to authorId,
+            "authorName" to authorName,
             "status" to status,
             "category" to category,
-            "reportId" to reportId,
-            "scheduleId" to newScheduleRef.id,
-            "targetUserId" to targetUserId,
-            "userId" to userId,
-            "authorId" to userId,
             "title" to title,
-            "authorName" to authorName,
             "date" to date,
             "time" to time,
             "location" to location,
             "purpose" to purpose,
             "selectablePeopleList" to selectedPeople,
-            "timestamp" to currentTime,
+            "timestamp" to System.currentTimeMillis(),
             "startTimeMillis" to startTimeMillis,
-            "endTimeInMillis" to endTimeInMillis,
-            "expiresAt" to expiresAt
+            "endTimeInMillis" to endTimeInMillis
         )
 
         newScheduleRef.set(scheduleMap)
@@ -241,7 +219,7 @@ class ScheduleCreation : ViewModel() {
         if (reportId.isBlank()) return
 
         db.collection("reports").document(reportId)
-            .update("status", "Pending")
+            .update("status", "Scheduled")
             .addOnSuccessListener {
                 onSuccess()
             }

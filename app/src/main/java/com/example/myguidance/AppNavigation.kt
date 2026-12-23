@@ -18,7 +18,6 @@ import java.time.LocalDate
 // Screen routes
 sealed class Screen(val route: String) {
 
-    object Invitation: Screen("Invitation")
 
     object Schedule : Screen("Schedule")
     object ScheduleAppointment : Screen("ScheduleAppointment/{targetUserId}/{reportId}"){
@@ -248,8 +247,8 @@ fun AppNavigation(
             AccentTheme { ScheduleAppointmentDesign(
             report = postViewModel.reportsList.collectAsState().value.find { it.reportId == reportId } ?: Report(),
             reportId = reportId,
-            targetUserId = targetUserId,authViewModel = authViewModel,
-            scheduleViewModel = viewModel(),
+            targetUserId = targetUserId,
+                scheduleViewModel = viewModel(),
             onBackClick = {navController.popBackStack()},
             onConfirmClick = { navController.popBackStack() }
             )
@@ -265,20 +264,12 @@ fun AppNavigation(
                 onReportClick = { navigateTo(Screen.Report.route) },
                 authViewModel = authViewModel,
                 onSettingClick = { navigateTo(Screen.Setting.route) },
-                onScheduleInvitationClick = { navController.navigate(Screen.Invitation.route) },
                 onScheduleClick = { navigateTo(Screen.Schedule.route) }
 
             ) }
 
         }
 
-        composable (Screen.Invitation.route){
-            ScheduleInvitationDesignScreen(
-                authViewModel = authViewModel,
-                onBackClick = {navController.popBackStack()},
-
-            )
-        }
 
         composable(
             route = Screen.ScheduleOn.route,
@@ -294,7 +285,6 @@ fun AppNavigation(
                 onReportClick = { navigateTo(Screen.Report.route) },
                 authViewModel = authViewModel,
                 onSettingClick = { navigateTo(Screen.Setting.route) },
-                onScheduleInvitationClick = { navController.navigate(Screen.Invitation.route) },
                 onScheduleClick = { navigateTo(Screen.Schedule.route) }
             ) }
         }

@@ -63,13 +63,14 @@ fun ScheduleAppointmentDesign(
     report: Report,
     reportId: String = "",
     targetUserId: String = "",
-    authViewModel: AuthViewModel,
     profileViewModel: ProfileViewModel = viewModel(),
     scheduleViewModel: ScheduleCreation,
     onBackClick: () -> Unit = {},
     onConfirmClick: () -> Unit = {}
 ) {
-    var titleText by remember { mutableStateOf("") }
+    var titleText by remember(report.reportId) {
+        mutableStateOf(report.title.ifBlank { report.incident })
+    }
     var selectedDateInMillis by remember { mutableStateOf<Long?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -86,7 +87,6 @@ fun ScheduleAppointmentDesign(
 
 
     val profile by profileViewModel.userProfile.collectAsState()
-    val userRole by authViewModel.userRole.collectAsState()
 
     var errorMessage by remember { mutableStateOf("") }
     val isUploading by scheduleViewModel.isUploading.collectAsState()
@@ -370,7 +370,7 @@ fun ScheduleAppointmentDesign(
                                 }
 
                             scheduleViewModel.createSchedule(
-                                status = "Pending",
+                                status = "Scheduled",
                                 reportId = reportId,
                                 targetUserId = targetUserId,
                                 title = titleText,
@@ -388,7 +388,7 @@ fun ScheduleAppointmentDesign(
                                 onError = { errorMessage = it },
                                 onSuccess = {
 
-                                    scheduleViewModel.emailInvitedStudents(
+                                    scheduleViewModel.emailScheduledStudents(
                                         people = checkedPeople,
                                         title = titleText,
                                         date = formattedDate,

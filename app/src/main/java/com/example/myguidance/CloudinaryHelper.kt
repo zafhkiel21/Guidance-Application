@@ -54,9 +54,9 @@ object CloudinaryHelper {
                     .build()
 
                 val response = client.newCall(request).execute()
-                val responseData = response.body?.string()
+                val responseData = response.body.string()
 
-                if (response.isSuccessful && !responseData.isNullOrEmpty()) {
+                if (response.isSuccessful && responseData.isNotEmpty()) {
                     val json = JSONObject(responseData)
                     val secureUrl = json.optString("secure_url")
 

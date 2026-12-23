@@ -136,7 +136,7 @@ fun ReportsScreen(
     var searchText by remember { mutableStateOf("") }
     val keyboardController = LocalSoftwareKeyboardController.current
     var selectedCategory by remember { mutableIntStateOf(0) }
-    val categories = listOf("TBS", "Pending", "Scheduled", "Resolved", "Dismissed")
+    val categories = listOf("TBS", "Scheduled", "Resolved", "Dismissed")
     var currentView by remember { mutableStateOf(ReportsVIEW.REPORTS) }
 
 
@@ -162,16 +162,14 @@ fun ReportsScreen(
                     it.status.contains(searchText.trim(), ignoreCase = true)||
                     it.date.contains(searchText.trim(), ignoreCase = true)||
                     it.location.contains(searchText.trim(), ignoreCase = true)||
-                    it.counselorRequest.contains(searchText.trim(), ignoreCase = true)||
                     it.textContent.contains(searchText.trim(), ignoreCase = true)||
                     it.authorName.contains(searchText.trim(), ignoreCase = true)||
                     it.authorId.contains(searchText.trim(), ignoreCase = true)
             val tabMatches = when (selectedCategory) {
                 0 -> it.status.equals("TBS", ignoreCase = true)
-                1 -> it.status.equals("Pending", ignoreCase = true)
-                2 -> it.status.equals("Scheduled", ignoreCase = true)
-                3 -> it.status.equals("Resolved", ignoreCase = true)
-                4 -> it.status.equals("Dismissed", ignoreCase = true)
+                1 -> it.status.equals("Scheduled", ignoreCase = true)
+                2 -> it.status.equals("Resolved", ignoreCase = true)
+                3 -> it.status.equals("Dismissed", ignoreCase = true)
                 else -> true
             }
             tabMatches && textMatches
@@ -412,7 +410,6 @@ fun ReportsScreen(
                                                 Spacer(modifier = Modifier.height(12.dp))
                                                 Text(
                                                     text = when (categories[selectedCategory].lowercase()) {
-                                                        "pending" -> "No pending reports"
                                                         "scheduled" -> "No scheduled reports"
                                                         "resolved" -> "No resolved reports"
                                                         "dismissed" -> "No Dismissed reports"
@@ -662,7 +659,6 @@ fun ReportCardItem(
                     Text(
                         text = when (report.status) {
                             "TBS" -> "Set Schedule"
-                            "Pending" -> "Pending"
                             "Scheduled" -> "Set as Resolved"
                             "Resolved" -> "Resolved"
                             "Dismissed" -> "Re-evaluate"
@@ -787,7 +783,7 @@ fun ReportCardItem(
             Spacer(modifier = Modifier.height(12.dp))
 
             // ---------- Tags ----------
-            if (report.incident.isNotBlank() || report.counselorRequest.isNotBlank()) {
+            if (report.incident.isNotBlank()) {
                 Row(modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -822,23 +818,6 @@ fun ReportCardItem(
 
                 ReportDetailLine("Title", report.title)
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (report.counselorRequest.startsWith("Yes", ignoreCase = true)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "Requires Counselor Talk",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier
-                            .background(MaterialTheme.colorScheme.primaryContainer,
-                                RoundedCornerShape(8.dp))
-
-                    )
-                }
 
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)

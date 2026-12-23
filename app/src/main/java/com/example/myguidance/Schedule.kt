@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -116,8 +115,8 @@ class ScheduleViewModel : ViewModel() {
                 val validSchedules = snapshot.documents
                     .mapNotNull { doc -> doc.toObject(Schedules::class.java) }
                     .filter { it.status.equals("Scheduled", ignoreCase = true) }
-                    .filter { schedule -> schedule.expiresAt > currentTime }
-                    .sortedBy { it.expiresAt } // Sort chronologically
+                    .filter { schedule -> schedule.endTimeInMillis > currentTime }
+                    .sortedBy { it.endTimeInMillis } // Sort chronologically
 
                 _schedules.value = validSchedules
             }
@@ -142,15 +141,12 @@ fun ScheduleScreen(
     scheduleViewModel: ScheduleViewModel = viewModel(),
     onScheduleClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
-    onScheduleInvitationClick: () -> Unit = {},
     onSettingClick: () -> Unit = {},
     onReportClick: () -> Unit = {},
     initialDate: LocalDate? = null
 ) {
 
 
-
-    var isFabExpanded by remember { mutableStateOf(false) }
     val isViewModelRefreshing by scheduleViewModel.isRefreshing.collectAsState()
     var isRefreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -205,22 +201,6 @@ fun ScheduleScreen(
             )
         },
 
-        floatingActionButton = {
-            if (userRole.canCreatePost) {
-                ExpandableFloatingActionButton(
-                    items = listOf(
-                        FabSubItem(
-                            label = "Invitations",
-                            icon = Icons.Outlined.Mail,
-                            onClick = onScheduleInvitationClick
-                        )
-                    ),
-                    isExpanded = isFabExpanded,
-                    onExpandedChange = { isFabExpanded = it },
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-            }
-        },
 
         bottomBar = {
             NavigationBar(
@@ -254,11 +234,6 @@ fun ScheduleScreen(
             }
         }
     ) { innerPadding ->
-        val scrimAlpha by animateFloatAsState(
-            targetValue = if (isFabExpanded) 0.6f else 0f,
-            animationSpec = tween(durationMillis = 300),
-            label = "ScrimAnimation"
-        )
         PullToRefreshBox(
             isRefreshing = isRefreshing || isViewModelRefreshing,
             onRefresh = {
@@ -347,15 +322,6 @@ fun ScheduleScreen(
                 }
             }
 
-        }
-        if (scrimAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = scrimAlpha }
-                    .background(Color.Black.copy(alpha = 0.4f))
-                    .clickable { isFabExpanded = false }
-            )
         }
     }
 }
